@@ -2,7 +2,11 @@ import bpy, math, os, json, random
 from mathutils import Vector
 
 OUT = os.environ.get("OUTPUT_DIR", "output")
-os.makedirs(OUT, exist_ok=True)
+FBX_DIR = os.path.join(OUT, "fbx")
+SCREEN_DIR = os.path.join(OUT, "screenshot")
+TMP_DIR = os.path.join("/tmp", "soccer-ball-textures")
+for folder in (OUT, FBX_DIR, SCREEN_DIR, TMP_DIR):
+    os.makedirs(folder, exist_ok=True)
 N = 50
 PALETTES = [
     ((0.96,0.96,0.92),(0.05,0.08,0.13),(0.88,0.12,0.10)),
@@ -234,7 +238,7 @@ def build(idx):
         for d in list(datablocks):
             if d.users==0: datablocks.remove(d)
     name="SoccerBall_%03d"%idx
-    tex_path=os.path.join(OUT,name+".png")
+    tex_path=os.path.join(TMP_DIR,name+".png")
     img=make_texture(idx,seed,palette,tex_path)
     mat=bpy.data.materials.new(name+"_Material"); mat.use_nodes=True
     nodes=mat.node_tree.nodes; nodes.clear()
@@ -274,19 +278,23 @@ def build(idx):
     bpy.ops.object.convert(target="MESH")
     # Pack the generated image so the FBX exporter can embed/copy its texture.
     img.pack()
-    fbx_path=os.path.join(OUT,name+".fbx")
+    fbx_path=os.path.join(FBX_DIR,name+".fbx")
     bpy.ops.export_scene.fbx(
         filepath=fbx_path, use_selection=True, object_types={'MESH'},
         path_mode='COPY', embed_textures=True, bake_anim=False,
         apply_scale_options='FBX_SCALE_ALL'
     )
-    preview_path=os.path.join(OUT,name+"_preview.png")
+    preview_path=os.path.join(SCREEN_DIR,name+".png")
     render_preview(name,preview_path)
     # Texture is an internal build input, not a separate deliverable.
     if os.path.exists(tex_path): os.remove(tex_path)
-    return {"name":name,"fbx":name+".fbx","screenshot":name+"_preview.png","segments":seg,"rings":rings,"meridians":meridians,"latitudes":latitudes,"palette":min(len(PALETTES)-1,(idx-1)//5),"rarity_rank":idx,"seed":seed}
+    stage=(idx-1)//5+1
+    rarity_names=["Basic","Uncommon","Rare","Epic","Legendary","Mythic","Divine","Celestial","Cosmic","Ultimate"]
+    design_desc=("Procedural soccer ball with a unique panel pattern and no accessories." if idx<=5 else "Soccer ball with progressively elaborate ornaments and a distinctive visual theme.")
+    return {"number":idx,"name":"Soccer Ball %03d"%idx,"rarity_stage":stage,"rarity_name":rarity_names[stage-1],"fbx":name+".fbx","screenshot":name+".png","design":design_desc}
 manifest=[]
 for i in range(1,N+1):
     print("Generating %d/%d"%(i,N),flush=True)
     manifest.append(build(i))
-with open(os.path.join(OUT,"manifest.json"),"w") as f: json.dump({"count":len(manifest),"assets":manifest},f,indent=2)
+with open(os.path.join(OUT,"manifest.json"),"w") as f:
+    json.dump({"total":len(manifest),"rarity_order":"ascending","balls":manifest},f,indent=2)
