@@ -25,23 +25,43 @@ def make_texture(idx, seed, palette, path):
         v=y/h
         for x in range(w):
             u=x/w
-            a=math.sin((u*(5+(seed%7))+v*(3+(seed%5)))*math.tau + seed*.37)
-            b=math.cos((u*(9+(seed%4))-v*(6+(seed%3)))*math.tau)
-            mode=seed%5
-            if mode==0: q=math.sin(u*math.tau*(3+seed%5))*math.cos(v*math.tau*4)
-            elif mode==1: q=math.sin((u+v)*math.tau*(4+seed%4))
-            elif mode==2: q=math.cos(u*math.tau*6+math.sin(v*math.tau*3))
-            elif mode==3: q=math.sin(u*math.tau*8)*math.sin(v*math.tau*5)
-            else: q=math.sin((u*7+v*5)*math.tau)
-            col=c1 if q>.30 else (c2 if q<-.35 else c3)
-            accent=0.90+0.10*(0.5+0.5*a*b)
-            pixels.extend((clamp(col[0]*accent),clamp(col[1]*accent),clamp(col[2]*accent),1.0))
+            if idx==1:
+                # Classic black-and-white football panel pattern.
+                gx=(u*10)%1.0; gy=(v*5)%1.0
+                dx=abs(gx-.5); dy=abs(gy-.5)
+                edge=max(dx*1.15+dy*.85, dy*1.95)
+                col=(0.035,0.045,0.06) if edge<0.25 and ((int(u*10)+int(v*5))%2==0) else (0.96,0.96,0.91)
+            elif idx==2:
+                # Watermelon rind: green bands with dark seeds.
+                stripe=math.sin(u*math.tau*18 + 0.8*math.sin(v*math.tau*2))
+                base=(0.08,0.38,0.12) if stripe>0.12 else (0.18,0.62,0.20)
+                seed_hit=False
+                for k in range(7):
+                    su=(k*0.137+0.045*(int(v*9)%2))%1.0
+                    sv=(k*0.137+0.07)%1.0
+                    du=min(abs(u-su),1-abs(u-su)); dv=abs(v-sv)
+                    if (du/0.009)**2+(dv/0.018)**2<1: seed_hit=True; break
+                col=(0.035,0.025,0.018) if seed_hit else base
+            else:
+                a=math.sin((u*(5+(seed%7))+v*(3+(seed%5)))*math.tau+seed*.37)
+                b=math.cos((u*(9+(seed%4))-v*(6+(seed%3)))*math.tau)
+                mode=seed%5
+                if mode==0: q=math.sin(u*math.tau*(3+seed%5))*math.cos(v*math.tau*4)
+                elif mode==1: q=math.sin((u+v)*math.tau*(4+seed%4))
+                elif mode==2: q=math.cos(u*math.tau*6+math.sin(v*math.tau*3))
+                elif mode==3: q=math.sin(u*math.tau*8)*math.sin(v*math.tau*5)
+                else: q=math.sin((u*7+v*5)*math.tau)
+                col=c1 if q>.30 else (c2 if q<-.35 else c3)
+                accent=0.90+0.10*(0.5+0.5*a*b)
+                col=(col[0]*accent,col[1]*accent,col[2]*accent)
+            pixels.extend((clamp(col[0]),clamp(col[1]),clamp(col[2]),1.0))
     img=bpy.data.images.new("BallTexture_%03d"%idx,width=w,height=h,alpha=True)
     img.pixels.foreach_set(pixels)
     img.filepath_raw=path
     img.file_format='PNG'
     img.save()
     return img
+
 def add_seam(name, points, radius, material):
     cu=bpy.data.curves.new(name,'CURVE'); cu.dimensions='3D'; cu.resolution_u=2
     cu.bevel_depth=radius; cu.bevel_resolution=2
@@ -91,60 +111,84 @@ def design_wings(mat):
         ob.modifiers.new("WingThickness","SOLIDIFY").thickness=.045
         ob.modifiers.new("WingEdges","BEVEL").width=.035
 def add_design(idx):
-    gold=solid("Gold_Ornament",(.95,.62,.08),.72); gem=solid("Gem",(.05,.72,.95),.35)
-    green=solid("Dragon_Scale",(.08,.34,.18),.25); red=solid("Dragon_Fire",(.95,.18,.04),.35)
-    metal=solid("Dark_Metal",(.12,.16,.22),.85); crystal=solid("Crystal",(.18,.58,.95),.35)
-    flame=solid("Flame",(.98,.20,.025),.15); wing=solid("Wing",(.72,.82,.98),.15)
-    kind=(idx-1)%10
-    if kind==0:
+    # Designs are ordered by rarity: complexity and ornament count increase with index.
+    if idx<=2: return
+    gold=solid("Gold_Ornament",(.95,.62,.08),.72)
+    gem=solid("Gem",(.05,.72,.95),.35)
+    green=solid("Dragon_Scale",(.08,.34,.18),.25)
+    red=solid("Dragon_Fire",(.95,.18,.04),.35)
+    metal=solid("Dark_Metal",(.12,.16,.22),.85)
+    crystal=solid("Crystal",(.18,.58,.95),.35)
+    flame=solid("Flame",(.98,.20,.025),.15)
+    wing=solid("Wing",(.72,.82,.98),.15)
+    # #3 starts the first rare ornament: a crown.
+    if idx>=3:
         detail_torus("Crown_Base",.48,.055,(0,0,.86),gold)
-        for j in range(7):
-            a=math.tau*j/7+(idx%7)*.13; x=.48*math.cos(a); y=.48*math.sin(a)
-            detail_cone("Crown_Peak_%02d"%j,(x,y,1.12),.105,.48,gold,(.18*math.cos(a),.18*math.sin(a),0))
-            detail_sphere("Crown_Gem_%02d"%j,(x*.94,y*.94,.94),(.075,.075,.10),gem)
-        detail_sphere("Crown_Center_Gem",(0,0,1.12),(.13,.13,.17),gem)
-    elif kind==1: design_dragon(idx,green,red)
-    elif kind==2:
-        design_dragon(idx,solid("Ice_Dragon",(.12,.68,.86),.3),gem); design_wings(wing)
-    elif kind==3:
-        design_wings(wing); detail_torus("Royal_Circlet",.52,.05,(0,0,.82),gold)
-        for j in range(5):
-            a=math.tau*j/5; detail_cone("Circlet_Peak",(0.52*math.cos(a),.52*math.sin(a),1.0),.08,.32,gold)
-    elif kind==4:
-        detail_torus("Orbit_Ring_1",1.12,.055,(0,0,0),metal,(math.radians(28+idx%30),0,0))
-        detail_torus("Orbit_Ring_2",1.16,.035,(0,0,0),gem,(0,math.radians(48+idx%25),0))
-        for j in range(8):
-            a=math.tau*j/8; detail_sphere("Gear_Node_%02d"%j,(1.14*math.cos(a),1.14*math.sin(a),0),(.12,.12,.12),metal)
-    elif kind==5:
-        for j in range(9+idx%5):
-            a=math.tau*j/(9+idx%5); rr=.92
-            detail_cone("Crystal_Shard_%02d"%j,(rr*math.cos(a),rr*math.sin(a),.18*math.sin(2*a)),.16,.56,crystal,(.4*math.cos(a),.4*math.sin(a),0))
-        detail_cone("Crystal_Crown",(0,0,1.17),.22,.58,gem)
-    elif kind==6:
-        for j in range(12+idx%6):
-            a=math.tau*j/(12+idx%6); rr=.94
-            detail_cone("Armor_Spike_%02d"%j,(rr*math.cos(a),rr*math.sin(a),.65*math.sin(3*a)),.12,.38,metal,(.55*math.cos(a),.55*math.sin(a),0))
-    elif kind==7:
-        for strand in range(3):
+        peaks=3+min(7,(idx-3)//5)
+        for j in range(peaks):
+            a=math.tau*j/peaks+(idx%7)*.13; x=.48*math.cos(a); y=.48*math.sin(a)
+            detail_cone("Crown_Peak_%02d"%j,(x,y,1.08+.04*(j%2)),.08+.005*(idx//10),.34+.02*(idx//5),gold,(.18*math.cos(a),.18*math.sin(a),0))
+        detail_sphere("Crown_Gem",(0,0,1.08),(.10,.10,.14),gem)
+    if idx>=6:
+        detail_wing=wing
+        design_wings(detail_wing)
+    if idx>=9:
+        detail_torus("Royal_Orbit",1.10,.035,(0,0,0),gold,(math.radians(25+idx%30),0,0))
+    if idx>=12:
+        design_dragon(idx,green,red)
+    if idx>=15:
+        for j in range(5+idx//5):
+            a=math.tau*j/(5+idx//5)
+            detail_cone("Dragon_Scale_Spike_%02d"%j,(1.04*math.cos(a),1.04*math.sin(a),.55*math.sin(3*a)),.055,.18,green,(.35*math.cos(a),.35*math.sin(a),0))
+    if idx>=18:
+        for j in range(6+idx//6):
+            a=math.tau*j/(6+idx//6)
+            detail_cone("Crystal_Shard_%02d"%j,(.96*math.cos(a),.96*math.sin(a),.25*math.sin(2*a)),.13,.42,crystal,(.4*math.cos(a),.4*math.sin(a),0))
+    if idx>=21:
+        detail_torus("Second_Orbit",1.18,.04,(0,0,0),gem,(0,math.radians(55+idx%20),0))
+    if idx>=24:
+        for strand in range(2+(idx//15)):
             pts=[]
             for j in range(121):
-                t=j/120; a=t*math.tau*(1+strand*.18)+strand*math.tau/3+(idx%8)*.12
-                rr=1.06+.12*math.sin(t*math.tau*2+strand)
-                pts.append(Vector((rr*math.cos(a),rr*math.sin(a),-.95+1.9*t)))
-            add_seam("Flame_Ribbon_%d"%strand,pts,.04,flame if strand%2==0 else gold)
-    elif kind==8:
-        bone=solid("Skull_Bone",(.88,.82,.65))
-        detail_sphere("Skull_Face",(0,-.98,.02),(.30,.12,.26),bone)
-        for side in (-1,1): detail_sphere("Skull_Eye",(side*.12,-1.09,.08),(.075,.035,.09),flame)
-        detail_cone("Skull_Fang_L",(-.12,-1.03,-.20),.055,.16,bone,(math.pi,0,0))
-        detail_cone("Skull_Fang_R",(.12,-1.03,-.20),.055,.16,bone,(math.pi,0,0))
-    else:
-        design_dragon(idx,solid("Shadow_Dragon",(.07,.07,.10),.6),solid("Shadow_Glow",(.55,.05,.82),.4))
-        detail_torus("Shadow_Ring",1.12,.06,(0,0,0),metal,(.5,.3,.1))
+                t=j/120; a=t*math.tau*(1+strand*.16)+strand*math.tau/(2+idx//15)
+                rr=1.08+.10*math.sin(t*math.tau*2+strand)
+                pts.append(Vector((rr*math.cos(a),rr*math.sin(a),-.94+1.88*t)))
+            add_seam("Element_Ribbon_%d"%strand,pts,.025+.004*(idx//10),flame if strand%2==0 else gold)
+    if idx>=27:
+        for j in range(8+idx//3):
+            a=math.tau*j/(8+idx//3)
+            detail_cone("Outer_Spike_%02d"%j,(1.03*math.cos(a),1.03*math.sin(a),.5*math.sin(4*a)),.09,.28,metal,(.5*math.cos(a),.5*math.sin(a),0))
+    if idx>=30:
+        detail_sphere("Skull_Emblem",(0,-1.02,.02),(.25,.10,.22),gold)
+        for side in (-1,1):
+            detail_sphere("Emblem_Eye",(side*.10,-1.11,.06),(.05,.025,.06),flame)
+    if idx>=33:
+        # A second smaller dragon head on the opposite side.
+        detail_sphere("Twin_Dragon_Head",(0,1.03,.12),(.16,.13,.13),green)
+        for side in (-1,1):
+            detail_cone("Twin_Dragon_Horn",(side*.10,1.05,.25),.05,.18,red,(0,side*.5,0))
+    if idx>=36:
+        detail_torus("Triple_Orbit",1.24,.045,(0,0,0),gold,(math.radians(65),math.radians(25),math.radians(15)))
+    if idx>=39:
+        design_dragon(idx+3,solid("Second_Dragon",(.15,.12,.38),.55),gem)
+    if idx>=42:
+        for j in range(12):
+            a=math.tau*j/12
+            detail_sphere("Floating_Gem_%02d"%j,(1.22*math.cos(a),1.22*math.sin(a),.35*math.sin(2*a)),(.09,.09,.13),gem)
+    if idx>=45:
+        design_wings(gold)
+        for j in range(10):
+            a=math.tau*j/10
+            detail_cone("Heavenly_Feather_%02d"%j,(1.20*math.cos(a),1.20*math.sin(a),.2),.07,.30,gold,(.4*math.cos(a),.4*math.sin(a),0))
+    if idx>=48:
+        detail_torus("Legendary_Halo",1.34,.065,(0,0,0),gem,(math.radians(72),math.radians(32),0))
+        for j in range(16):
+            a=math.tau*j/16
+            detail_cone("Legendary_Ray_%02d"%j,(1.34*math.cos(a),1.34*math.sin(a),0),.06,.26,gold,(.4*math.cos(a),.4*math.sin(a),0))
 
 def build(idx):
     seed=idx*37+11; random.seed(seed)
-    palette=PALETTES[(idx-1)%len(PALETTES)]
+    palette=PALETTES[min(len(PALETTES)-1,(idx-1)//5)]
     bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
     for datablocks in (bpy.data.meshes,bpy.data.curves,bpy.data.materials,bpy.data.images):
         for d in list(datablocks):
@@ -180,7 +224,7 @@ def build(idx):
             phi=side*math.tau/5+phase
             pts=[sphere_point(theta+0.10*math.sin(t*math.pi/40),phi+0.12*math.cos(t*math.pi/40)) for t in range(41)]
             add_seam(name+"_PanelAccent_%02d"%side,pts,0.009,seam_mat)
-    # Add distinct raised 3D designs: ten archetypes, five color/geometry variants each.
+    # Add progressively rarer raised 3D designs.
     add_design(idx)
     bpy.ops.object.select_all(action='DESELECT')
     for ob in bpy.context.scene.objects:
@@ -190,7 +234,7 @@ def build(idx):
     bpy.ops.object.convert(target="MESH")
     glb=os.path.join(OUT,name+".glb")
     bpy.ops.export_scene.gltf(filepath=glb,export_format='GLB',use_selection=True,export_apply=True)
-    return {"name":name,"glb":name+".glb","texture":name+".png","segments":seg,"rings":rings,"meridians":meridians,"latitudes":latitudes,"palette":(idx-1)%len(PALETTES),"seed":seed}
+    return {"name":name,"glb":name+".glb","texture":name+".png","segments":seg,"rings":rings,"meridians":meridians,"latitudes":latitudes,"palette":min(len(PALETTES)-1,(idx-1)//5),"rarity_rank":idx,"seed":seed}
 manifest=[]
 for i in range(1,N+1):
     print("Generating %d/%d"%(i,N),flush=True)
