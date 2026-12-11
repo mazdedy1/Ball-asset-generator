@@ -1,0 +1,65 @@
+name: Generate Soccer Balls
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload_to_roblox:
+        description: "Upload all 50 models to Roblox group 293996896 (may incur creator fees)"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Generate 50 soccer balls
+        env:
+          OUTPUT_DIR: output
+        run: blender --background --factory-startup --python tools/generate_balls.py
+
+      - name: Package generated assets
+        run: |
+          cd output
+          zip -q -r ../soccer-ball-assets.zip .
+
+      - name: Upload to Roblox group
+        if: ${{ inputs.upload_to_roblox }}
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          OUTPUT_DIR: output
+        run: |
+          if [ -z "$ROBLOX_API_KEY" ]; then
+            echo "::error::Missing repository secret ROBLOX_API_KEY"
+            exit 1
+          fi
+          python3 -m pip install --user requests
+          python3 tools/upload_to_roblox.py
+
+      - name: Include Roblox IDs in artifact
+        if: ${{ inputs.upload_to_roblox }}
+        run: |
+          cd output
+          zip -q -u ../soccer-ball-assets.zip roblox_asset_ids.json
+
+      - name: Upload workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: soccer-ball-assets
+          path: |
+            output/
+            soccer-ball-assets.zip
+          if-no-files-found: error
+          retention-days: 14
