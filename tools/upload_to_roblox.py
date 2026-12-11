@@ -1,4 +1,4 @@
-import os, json, time, pathlib, sys
+import os, json, time, pathlib, sys, csv
 import requests
 
 API_KEY=os.environ["ROBLOX_API_KEY"]
@@ -8,8 +8,8 @@ BASE="https://apis.roblox.com/assets/v1"
 HEADERS={"x-api-key":API_KEY}
 manifest=json.loads((ROOT/"manifest.json").read_text())
 results=[]
-for i,item in enumerate(manifest["assets"],1):
-    path=ROOT/item["fbx"]
+for i,item in enumerate(manifest["balls"],1):
+    path=ROOT/"fbx"/item["fbx"]
     if not path.is_file():
         raise SystemExit(f"Missing FBX: {path}")
     metadata={
@@ -50,8 +50,12 @@ for i,item in enumerate(manifest["assets"],1):
         time.sleep(5)
     if not asset_id:
         raise TimeoutError(f"Timed out waiting for {item['name']}")
-    result={"name":item["name"],"assetId":str(asset_id),"url":f"https://create.roblox.com/store/asset/{asset_id}"}
+    result={"number":item["number"],"name":item["name"],"asset_id":str(asset_id),"url":f"https://create.roblox.com/store/asset/{asset_id}","fbx":item["fbx"]}
     results.append(result)
-    (ROOT/"roblox_asset_ids.json").write_text(json.dumps({"groupId":GROUP_ID,"assets":results},indent=2))
+    with (ROOT/"asset_ids.csv").open("w", newline="", encoding="utf-8") as csvfile:
+        writer=csv.DictWriter(csvfile, fieldnames=["number","name","asset_id","url","fbx"])
+        writer.writeheader()
+        for row in results:
+            writer.writerow(row)
     print(f"Created asset {asset_id}",flush=True)
 print(f"Uploaded {len(results)} models to group {GROUP_ID}")
