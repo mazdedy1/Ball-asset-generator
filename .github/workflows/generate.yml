@@ -3,11 +3,14 @@ name: Generate Soccer Balls
 on:
   workflow_dispatch:
     inputs:
-      upload_to_roblox:
-        description: "Upload all 50 models to Roblox group 293996896"
+      output_mode:
+        description: "Choose where generated FBX models go"
         required: true
-        type: boolean
-        default: false
+        type: choice
+        options:
+          - artifact
+          - publish
+        default: artifact
 
 permissions:
   contents: read
@@ -15,7 +18,7 @@ permissions:
 jobs:
   generate:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,18 +28,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y blender python3-requests zip
 
-      - name: Generate 50 soccer balls
+      - name: Generate 50 FBX models and PNG screenshots
         env:
           OUTPUT_DIR: output
         run: blender --background --factory-startup --python tools/generate_balls.py
 
-      - name: Package generated assets
-        run: |
-          cd output
-          zip -q -r ../soccer-ball-assets.zip .
-
-      - name: Upload to Roblox group
-        if: ${{ inputs.upload_to_roblox }}
+      - name: Upload models to Roblox group
+        if: ${{ inputs.output_mode == 'publish' }}
         env:
           ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           OUTPUT_DIR: output
@@ -47,11 +45,10 @@ jobs:
           fi
           python3 tools/upload_to_roblox.py
 
-      - name: Include Roblox IDs in artifact
-        if: ${{ inputs.upload_to_roblox }}
+      - name: Package generated assets
         run: |
           cd output
-          zip -q -u ../soccer-ball-assets.zip roblox_asset_ids.json
+          zip -q -r ../soccer-ball-assets.zip .
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
