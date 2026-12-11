@@ -45,17 +45,29 @@ jobs:
           fi
           python3 tools/upload_to_roblox.py
 
-      - name: Package generated assets
+      - name: Validate and package generated assets
         run: |
+          test "$(find output/fbx -maxdepth 1 -type f -name '*.fbx' | wc -l)" -eq 50
+          test "$(find output/screenshot -maxdepth 1 -type f -name '*.png' | wc -l)" -eq 50
+          python3 - <<'PY'
+          import json, pathlib
+          root = pathlib.Path("output")
+          data = json.loads((root / "manifest.json").read_text())
+          assert len(data["balls"]) == 50
+          assert [x["number"] for x in data["balls"]] == list(range(1, 51))
+          for item in data["balls"]:
+              assert (root / "fbx" / item["fbx"]).is_file()
+              assert (root / "screenshot" / item["screenshot"]).is_file()
+          PY
+          rm -f Artefak.zip
           cd output
-          zip -q -r ../soccer-ball-assets.zip .
+          zip -q -r ../Artefak.zip fbx screenshot manifest.json
+          if [ -f asset_ids.csv ]; then zip -q ../Artefak.zip asset_ids.csv; fi
 
       - name: Upload workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: soccer-ball-assets
-          path: |
-            output/
-            soccer-ball-assets.zip
+          name: Artefak
+          path: Artefak.zip
           if-no-files-found: error
           retention-days: 14
