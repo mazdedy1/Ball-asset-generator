@@ -1,0 +1,60 @@
+name: Upload 50 Soccer Balls to Roblox
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_upload:
+        description: "Ketik UPLOAD untuk memulai upload 50 model"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    if: ${{ inputs.confirm_upload == 'UPLOAD' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependency
+        run: python -m pip install --disable-pip-version-check requests
+
+      - name: Validate input files
+        run: |
+          test -f manifest.json
+          test -d fbx
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          data = json.loads(Path("manifest.json").read_text(encoding="utf-8"))
+          balls = data.get("balls", [])
+          assert len(balls) == 50, f"Manifest berisi {len(balls)} item, bukan 50"
+          missing = [x["fbx"] for x in balls if not (Path("fbx") / x["fbx"]).is_file()]
+          assert not missing, "FBX hilang: " + ", ".join(missing)
+          print("Valid: 50 FBX dan manifest tersedia.")
+          PY
+
+      - name: Upload models to Roblox group
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: python uploader.py
+
+      - name: Save asset IDs artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Roblox-Asset-IDs
+          path: results/
+          if-no-files-found: warn
+          retention-days: 90
