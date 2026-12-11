@@ -51,6 +51,97 @@ def add_seam(name, points, radius, material):
     return ob
 def sphere_point(theta, phi, r=1.006):
     return Vector((r*math.sin(theta)*math.cos(phi),r*math.sin(theta)*math.sin(phi),r*math.cos(theta)))
+
+def solid(name, color, metallic=0.0):
+    m=bpy.data.materials.new(name); m.diffuse_color=(*color,1); m.use_nodes=True
+    bs=m.node_tree.nodes.get("Principled BSDF")
+    if bs:
+        bs.inputs["Base Color"].default_value=(*color,1); bs.inputs["Metallic"].default_value=metallic
+    return m
+def detail_sphere(name, loc, scale, mat):
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=20,ring_count=12,radius=1,location=loc)
+    ob=bpy.context.object; ob.name=name; ob.scale=scale; ob.data.materials.append(mat)
+    for p in ob.data.polygons: p.use_smooth=True
+    return ob
+def detail_cone(name, loc, radius, depth, mat, rotation=(0,0,0)):
+    bpy.ops.mesh.primitive_cone_add(vertices=12,radius1=radius,radius2=0.01,depth=depth,location=loc,rotation=rotation)
+    ob=bpy.context.object; ob.name=name; ob.data.materials.append(mat); return ob
+def detail_torus(name, major, minor, loc, mat, rotation=(0,0,0)):
+    bpy.ops.mesh.primitive_torus_add(major_segments=48,minor_segments=8,major_radius=major,minor_radius=minor,location=loc,rotation=rotation)
+    ob=bpy.context.object; ob.name=name; ob.data.materials.append(mat); return ob
+def design_dragon(idx, mat, accent):
+    turns=1.35+(idx%4)*0.22; phase=(idx%9)*0.19; pts=[]
+    for j in range(241):
+        t=j/240; a=t*math.tau*turns+phase; z=-0.82+1.64*t
+        r=1.05+0.035*math.sin(t*math.tau*3+phase)
+        pts.append(Vector((r*math.cos(a),r*math.sin(a),z)))
+    add_seam("Dragon_Coiled_Body",pts,0.075,mat)
+    end=pts[-1]; detail_sphere("Dragon_Head",end,(0.17,0.13,0.13),mat)
+    for side in (-1,1):
+        detail_cone("Dragon_Horn",(end.x+side*0.10,end.y,end.z+0.13),0.055,0.22,accent,(0,side*0.55,0))
+        detail_sphere("Dragon_Eye",(end.x+side*0.12,end.y-0.105,end.z+0.015),(0.035,0.025,0.035),accent)
+    for j in range(2,19):
+        t=j/20; a=t*math.tau*turns+phase; z=-0.82+1.64*t; rr=1.10
+        detail_cone("Dragon_Spine_%02d"%j,(rr*math.cos(a),rr*math.sin(a),z+0.055),0.045,0.16,accent,(0.25*math.cos(a),0.25*math.sin(a),0))
+def design_wings(mat):
+    for side in (-1,1):
+        verts=[(side*.86,0,.12),(side*1.5,0,.58),(side*1.34,0,-.12),(side*.94,0,-.58)]
+        me=bpy.data.meshes.new("WingMesh"); me.from_pydata(verts,[],[(0,1,2,3)]); me.materials.append(mat)
+        ob=bpy.data.objects.new("Wing_%s"%side,me); bpy.context.collection.objects.link(ob)
+        ob.modifiers.new("WingThickness","SOLIDIFY").thickness=.045
+        ob.modifiers.new("WingEdges","BEVEL").width=.035
+def add_design(idx):
+    gold=solid("Gold_Ornament",(.95,.62,.08),.72); gem=solid("Gem",(.05,.72,.95),.35)
+    green=solid("Dragon_Scale",(.08,.34,.18),.25); red=solid("Dragon_Fire",(.95,.18,.04),.35)
+    metal=solid("Dark_Metal",(.12,.16,.22),.85); crystal=solid("Crystal",(.18,.58,.95),.35)
+    flame=solid("Flame",(.98,.20,.025),.15); wing=solid("Wing",(.72,.82,.98),.15)
+    kind=(idx-1)%10
+    if kind==0:
+        detail_torus("Crown_Base",.48,.055,(0,0,.86),gold)
+        for j in range(7):
+            a=math.tau*j/7+(idx%7)*.13; x=.48*math.cos(a); y=.48*math.sin(a)
+            detail_cone("Crown_Peak_%02d"%j,(x,y,1.12),.105,.48,gold,(.18*math.cos(a),.18*math.sin(a),0))
+            detail_sphere("Crown_Gem_%02d"%j,(x*.94,y*.94,.94),(.075,.075,.10),gem)
+        detail_sphere("Crown_Center_Gem",(0,0,1.12),(.13,.13,.17),gem)
+    elif kind==1: design_dragon(idx,green,red)
+    elif kind==2:
+        design_dragon(idx,solid("Ice_Dragon",(.12,.68,.86),.3),gem); design_wings(wing)
+    elif kind==3:
+        design_wings(wing); detail_torus("Royal_Circlet",.52,.05,(0,0,.82),gold)
+        for j in range(5):
+            a=math.tau*j/5; detail_cone("Circlet_Peak",(0.52*math.cos(a),.52*math.sin(a),1.0),.08,.32,gold)
+    elif kind==4:
+        detail_torus("Orbit_Ring_1",1.12,.055,(0,0,0),metal,(math.radians(28+idx%30),0,0))
+        detail_torus("Orbit_Ring_2",1.16,.035,(0,0,0),gem,(0,math.radians(48+idx%25),0))
+        for j in range(8):
+            a=math.tau*j/8; detail_sphere("Gear_Node_%02d"%j,(1.14*math.cos(a),1.14*math.sin(a),0),(.12,.12,.12),metal)
+    elif kind==5:
+        for j in range(9+idx%5):
+            a=math.tau*j/(9+idx%5); rr=.92
+            detail_cone("Crystal_Shard_%02d"%j,(rr*math.cos(a),rr*math.sin(a),.18*math.sin(2*a)),.16,.56,crystal,(.4*math.cos(a),.4*math.sin(a),0))
+        detail_cone("Crystal_Crown",(0,0,1.17),.22,.58,gem)
+    elif kind==6:
+        for j in range(12+idx%6):
+            a=math.tau*j/(12+idx%6); rr=.94
+            detail_cone("Armor_Spike_%02d"%j,(rr*math.cos(a),rr*math.sin(a),.65*math.sin(3*a)),.12,.38,metal,(.55*math.cos(a),.55*math.sin(a),0))
+    elif kind==7:
+        for strand in range(3):
+            pts=[]
+            for j in range(121):
+                t=j/120; a=t*math.tau*(1+strand*.18)+strand*math.tau/3+(idx%8)*.12
+                rr=1.06+.12*math.sin(t*math.tau*2+strand)
+                pts.append(Vector((rr*math.cos(a),rr*math.sin(a),-.95+1.9*t)))
+            add_seam("Flame_Ribbon_%d"%strand,pts,.04,flame if strand%2==0 else gold)
+    elif kind==8:
+        bone=solid("Skull_Bone",(.88,.82,.65))
+        detail_sphere("Skull_Face",(0,-.98,.02),(.30,.12,.26),bone)
+        for side in (-1,1): detail_sphere("Skull_Eye",(side*.12,-1.09,.08),(.075,.035,.09),flame)
+        detail_cone("Skull_Fang_L",(-.12,-1.03,-.20),.055,.16,bone,(math.pi,0,0))
+        detail_cone("Skull_Fang_R",(.12,-1.03,-.20),.055,.16,bone,(math.pi,0,0))
+    else:
+        design_dragon(idx,solid("Shadow_Dragon",(.07,.07,.10),.6),solid("Shadow_Glow",(.55,.05,.82),.4))
+        detail_torus("Shadow_Ring",1.12,.06,(0,0,0),metal,(.5,.3,.1))
+
 def build(idx):
     seed=idx*37+11; random.seed(seed)
     palette=PALETTES[(idx-1)%len(PALETTES)]
@@ -89,6 +180,8 @@ def build(idx):
             phi=side*math.tau/5+phase
             pts=[sphere_point(theta+0.10*math.sin(t*math.pi/40),phi+0.12*math.cos(t*math.pi/40)) for t in range(41)]
             add_seam(name+"_PanelAccent_%02d"%side,pts,0.009,seam_mat)
+    # Add distinct raised 3D designs: ten archetypes, five color/geometry variants each.
+    add_design(idx)
     bpy.ops.object.select_all(action='DESELECT')
     for ob in bpy.context.scene.objects:
         ob.select_set(True)
