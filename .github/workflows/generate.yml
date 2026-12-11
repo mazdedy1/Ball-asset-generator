@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       upload_to_roblox:
-        description: "Upload all 50 models to Roblox group 293996896 (may incur creator fees)"
+        description: "Upload all 50 models to Roblox group 293996896"
         required: true
         type: boolean
         default: false
@@ -23,7 +23,7 @@ jobs:
       - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-requests zip
 
       - name: Generate 50 soccer balls
         env:
@@ -45,7 +45,6 @@ jobs:
             echo "::error::Missing repository secret ROBLOX_API_KEY"
             exit 1
           fi
-          python3 -m pip install --user requests
           python3 tools/upload_to_roblox.py
 
       - name: Include Roblox IDs in artifact
