@@ -24,7 +24,7 @@ for i,item in enumerate(manifest["assets"],1):
             f"{BASE}/assets",
             headers=HEADERS,
             data={"request":json.dumps(metadata)},
-            files={"fileContent":(path.name,fh,"application/octet-stream")},
+            files={"fileContent":(path.name,fh,"model/fbx")},
             timeout=180
         )
     if response.status_code not in (200,201):
