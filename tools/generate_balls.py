@@ -116,7 +116,7 @@ def design_wings(mat):
         ob.modifiers.new("WingEdges","BEVEL").width=.035
 def add_design(idx):
     # Designs are ordered by rarity: complexity and ornament count increase with index.
-    if idx<=2: return
+    if idx<=5: return
     gold=solid("Gold_Ornament",(.95,.62,.08),.72)
     gem=solid("Gem",(.05,.72,.95),.35)
     green=solid("Dragon_Scale",(.08,.34,.18),.25)
@@ -125,8 +125,8 @@ def add_design(idx):
     crystal=solid("Crystal",(.18,.58,.95),.35)
     flame=solid("Flame",(.98,.20,.025),.15)
     wing=solid("Wing",(.72,.82,.98),.15)
-    # #3 starts the first rare ornament: a crown.
-    if idx>=3:
+    # #6 starts the first accessory stage: a simple crown.
+    if idx>=6:
         detail_torus("Crown_Base",.48,.055,(0,0,.86),gold)
         peaks=3+min(7,(idx-3)//5)
         for j in range(peaks):
