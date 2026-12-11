@@ -32,27 +32,73 @@ The 50 balls are divided into 10 rarity stages, with 5 balls in each stage. Rari
 
 The stage ranges above define the intended progression. Individual ball concepts should still be visually distinct within each range.
 
-## Required output specification
+## Required artifact contents
 
-A successful build must produce these files for every ball:
+The downloadable artifact ZIP must contain **exactly these 101 deliverables** (excluding the containing ZIP itself):
 
-| File | Required quantity | Purpose |
-|---|---:|---|
-| `SoccerBall_001.fbx` – `SoccerBall_050.fbx` | 50 | 3D models for import into Roblox Studio |
-| `SoccerBall_001_preview.png` – `SoccerBall_050_preview.png` | 50 | Rendered screenshots/previews of the 3D models |
+1. **50 FBX models**
+2. **50 rendered PNG screenshots**
+3. **1 JSON manifest** that defines the ball order and rarity metadata
 
-The preview PNG must be a rendered view of the finished 3D model. A flat texture image is **not** a preview and does not satisfy this requirement.
+### File naming
 
-The build may also include:
-- `manifest.json` — model names, rarity stage, and build metadata.
-- `roblox_asset_ids.json` — asset IDs returned after successful Roblox uploads.
-- A ZIP archive containing the generated deliverables.
+Each screenshot must have the same base filename as its matching FBX:
 
-Standalone texture images are internal generator resources. They must not be presented as the final model screenshots or as substitutes for FBX files.
+```text
+soccer-ball-assets/
+├── SoccerBall_001.fbx
+├── SoccerBall_001.png
+├── SoccerBall_002.fbx
+├── SoccerBall_002.png
+├── ...
+├── SoccerBall_050.fbx
+├── SoccerBall_050.png
+└── manifest.json
+```
+
+- The PNG must be a rendered screenshot of the complete 3D model, not a texture image or UV map.
+- The FBX and PNG number must match exactly.
+- Do not include standalone texture PNGs, GLB files, temporary Blender files, or a nested copy of the ZIP in the final artifact.
+- The ZIP should contain the files directly in one folder, not an extra nested archive.
+
+### Rarity ordering: `manifest.json`
+
+JSON is the chosen format because it can store ordered ball entries and structured rarity metadata in one file, and it can be read by scripts later. The manifest must list all 50 balls in ascending rarity order, from 001 (most common) to 050 (rarest).
+
+Example structure:
+
+```json
+{
+  "total": 50,
+  "rarity_order": "ascending",
+  "balls": [
+    {
+      "number": 1,
+      "name": "Classic Football",
+      "rarity_stage": 1,
+      "rarity_name": "Basic",
+      "fbx": "SoccerBall_001.fbx",
+      "screenshot": "SoccerBall_001.png",
+      "design": "Classic black-and-white football with no accessories"
+    }
+  ]
+}
+```
+
+The example shows the schema only; the actual manifest must contain all 50 entries. Each entry should include:
+- `number`: unique sequence from 1 to 50.
+- `name`: unique display name for the ball.
+- `rarity_stage`: stage from 1 (common) to 10 (ultimate).
+- `rarity_name`: readable stage label.
+- `fbx`: exact matching FBX filename.
+- `screenshot`: exact matching rendered PNG filename.
+- `design`: short description of the ball's defining appearance.
+
+Do not use a separate CSV or TXT file. The single `manifest.json` is the source of truth for ordering and rarity.
 
 ## Current build status
 
-**The latest artifact is not a valid completed asset package.** The artifact inspected for this project contained texture PNG files rather than the required set of 50 FBX models and 50 rendered model previews.
+**The latest artifact is not a valid completed asset package.** The artifact inspected for this project contained texture PNG files rather than the required 50 FBX models, 50 rendered screenshots, and one manifest JSON.
 
 Therefore:
 - Do not treat the current artifact as ready for Roblox Studio.
@@ -69,26 +115,28 @@ This README describes the target output and records the known failure. It does n
 4. Select **artifact** to build and package files without uploading them to Roblox.
 5. Download the workflow artifact and inspect its contents.
 
-Use **artifact** mode for validation first. Only use **publish** after the downloaded package contains all 50 FBX models and all 50 rendered preview PNGs, and the models have been checked in Roblox Studio.
+Use **artifact** mode for validation first. Only use **publish** after the downloaded package contains all 50 FBX models, all 50 rendered screenshots, and the manifest JSON, and the models have been checked in Roblox Studio.
 
 ## Roblox upload setup
 
 To use **publish**, configure a Roblox Open Cloud API key with permission to create assets for group **293996896**. Add the key to the repository's GitHub Actions secrets as `ROBLOX_API_KEY`. Never commit the key or paste it into source code.
 
-The intended upload process creates separate Model assets owned by group **293996896** and records the returned asset IDs. Uploading a model to the group inventory does **not** insert it into a Roblox place; inserting assets into a place is a separate step.
+The intended upload process creates separate Model assets owned by group **293996896** and records returned asset IDs in a separate upload result file only if needed. Uploading a model to the group inventory does **not** insert it into a Roblox place; inserting assets into a place is a separate step.
 
 ## Validation checklist
 
 Before considering a build complete, verify:
 
-- [ ] There are 50 FBX files, one for each ball.
-- [ ] There are 50 rendered preview PNGs, one for each ball.
-- [ ] Preview PNGs show the 3D models and are not flat texture sheets.
+- [ ] ZIP contains exactly 50 `.fbx` model files.
+- [ ] ZIP contains exactly 50 rendered `.png` screenshots.
+- [ ] ZIP contains exactly one `manifest.json`.
+- [ ] Every FBX has a PNG with the same base filename and number.
+- [ ] Every PNG shows the rendered 3D model, not a texture or UV map.
+- [ ] Manifest lists all 50 balls in ascending rarity order and references the correct files.
 - [ ] Balls 001–005 have no accessories.
 - [ ] Balls 006–010 have simple accessories.
 - [ ] Later stages increase complexity in a visible, intentional progression.
 - [ ] Higher-stage custom-form balls have genuinely different body silhouettes.
-- [ ] FBX files import into Roblox Studio.
-- [ ] Imported models retain their intended geometry and material appearance.
-- [ ] The ZIP contains the deliverables directly and does not contain an unnecessary copy of itself.
+- [ ] FBX files import into Roblox Studio and retain intended geometry/material appearance.
+- [ ] No loose textures, temporary files, GLB files, or nested ZIP archives are included.
 - [ ] Roblox publishing is tested only after artifact validation succeeds.
