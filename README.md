@@ -1,38 +1,35 @@
 # Roblox Soccer Ball Uploader
 
-Workflow ini hanya mengunggah 50 model FBX yang sudah tersedia. Tidak ada proses generate model, Blender, atau screenshot.
+Workflow ini mengekstrak `Artefak.zip` dari root repository, memvalidasi isinya, lalu mengunggah 50 model FBX ke Roblox group. ZIP menjadi sumber utama untuk FBX, screenshot, dan manifest.
 
-## Struktur file yang harus diunggah
+## Struktur repository
 
-Simpan semua file FBX di folder `fbx/`. Letakkan `manifest.json` di root repository.
+Unggah arsip bernama persis `Artefak.zip` ke root repository:
 
 ```
 Ball-asset-generator/
 ├── .github/
 │   └── workflows/
 │       └── upload.yml
-├── fbx/
-│   ├── SoccerBall_001.fbx
-│   ├── SoccerBall_002.fbx
-│   └── ... sampai SoccerBall_050.fbx
-├── manifest.json
+├── Artefak.zip
 ├── uploader.py
 └── README.md
 ```
 
-Nama file di `manifest.json` harus sama persis dengan nama FBX. Manifest menjadi sumber nama dan rarity setiap model. Format item:
+Isi arsip harus memiliki struktur:
 
-```json
-{
-  "number": 1,
-  "name": "Classic Football",
-  "rarity_stage": 1,
-  "rarity_name": "Basic",
-  "fbx": "SoccerBall_001.fbx"
-}
+```
+Artefak.zip
+├── fbx/
+│   ├── SoccerBall_001.fbx
+│   └── ... sampai SoccerBall_050.fbx
+├── screenshot/
+│   ├── SoccerBall_001.png
+│   └── ... sampai SoccerBall_050.png
+└── manifest.json
 ```
 
-Manifest lengkap berisi 50 item.
+Workflow mengekstrak arsip ke root workspace. Folder `fbx/`, `screenshot/`, dan `manifest.json` hasil ekstraksi akan menggantikan hasil ekstraksi lama pada runner. Tidak perlu mengekstrak ZIP secara manual atau mengunggah FBX satu per satu.
 
 ## Persiapan Roblox API Key
 
@@ -48,13 +45,13 @@ Uploader akan membuat asset tipe **Model** untuk group ID `293996896`.
 
 ## Menjalankan upload
 
-1. Pastikan 50 FBX dan `manifest.json` sudah masuk ke repository.
+1. Pastikan `Artefak.zip` sudah berada di root repository.
 2. Buka tab **Actions**.
 3. Pilih **Upload 50 Soccer Balls to Roblox**.
 4. Klik **Run workflow**.
 5. Isi konfirmasi dengan `UPLOAD`.
 
-Workflow memeriksa semua file sebelum memulai upload. Model diunggah satu per satu. Hasil yang berhasil langsung disimpan sehingga jika proses berhenti, CSV tetap berisi hasil parsial dari run tersebut.
+Workflow memeriksa struktur ZIP, jumlah 50 FBX, 50 screenshot PNG, dan 50 item manifest sebelum memulai upload. Model diunggah satu per satu. Hasil yang berhasil langsung disimpan sehingga jika proses berhenti, CSV tetap berisi hasil parsial dari run tersebut.
 
 ## Hasil
 
@@ -67,6 +64,6 @@ Kolom CSV mencakup nomor, nama, rarity, asset ID, URL Creator Store, dan nama FB
 
 ## Batasan
 
-- Assets API Roblox saat ini membatasi ukuran upload model hingga 20 MiB per file. File yang lebih besar akan ditolak sebelum proses upload.
+- Setiap FBX harus memenuhi batas ukuran yang diperiksa oleh `uploader.py`.
 - Upload membuat Model asset di Roblox dengan kepemilikan group. Ini tidak otomatis memasukkan model ke dalam place Roblox Studio; asset ID hasil upload dapat digunakan untuk memasukkannya ke game.
 - Menjalankan ulang workflow akan membuat upload baru dan dapat menghasilkan asset duplikat.
