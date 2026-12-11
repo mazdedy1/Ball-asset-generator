@@ -186,6 +186,46 @@ def add_design(idx):
             a=math.tau*j/16
             detail_cone("Legendary_Ray_%02d"%j,(1.34*math.cos(a),1.34*math.sin(a),0),.06,.26,gold,(.4*math.cos(a),.4*math.sin(a),0))
 
+def render_preview(name, output_path):
+    scene=bpy.context.scene
+    try:
+        scene.render.engine='BLENDER_EEVEE_NEXT'
+    except Exception:
+        scene.render.engine='BLENDER_EEVEE'
+    if hasattr(scene,'eevee'):
+        scene.eevee.taa_render_samples=32
+    scene.render.resolution_x=768
+    scene.render.resolution_y=768
+    scene.render.resolution_percentage=100
+    scene.render.image_settings.file_format='PNG'
+    scene.render.image_settings.color_mode='RGBA'
+    scene.render.film_transparent=True
+    scene.render.filepath=output_path
+    scene.camera=None
+    bpy.ops.object.camera_add(location=(4.2,-6.0,3.6))
+    camera=bpy.context.object
+    camera.name="PreviewCamera"
+    direction=Vector((0,0,0))-camera.location
+    camera.rotation_euler=direction.to_track_quat('-Z','Y').to_euler()
+    camera.data.type='ORTHO'
+    camera.data.ortho_scale=4.1
+    scene.camera=camera
+    for name_light,loc,power,size in [
+        ("KeyLight",(4,-4,6),850,5.0),
+        ("FillLight",(-4,-2,2),500,4.0),
+        ("RimLight",(1,4,4),1000,3.0)
+    ]:
+        bpy.ops.object.light_add(type='AREA',location=loc)
+        light=bpy.context.object
+        light.name=name_light
+        light.data.energy=power
+        light.data.shape='DISK'
+        light.data.size=size
+        light.rotation_euler=(Vector((0,0,0))-light.location).to_track_quat('-Z','Y').to_euler()
+    scene.view_settings.view_transform='Standard'
+    scene.render.image_settings.color_mode='RGBA'
+    bpy.ops.render.render(write_still=True)
+
 def build(idx):
     seed=idx*37+11; random.seed(seed)
     palette=PALETTES[min(len(PALETTES)-1,(idx-1)//5)]
@@ -226,15 +266,25 @@ def build(idx):
             add_seam(name+"_PanelAccent_%02d"%side,pts,0.009,seam_mat)
     # Add progressively rarer raised 3D designs.
     add_design(idx)
+    # Convert bevelled seam and dragon curves into exportable mesh geometry.
     bpy.ops.object.select_all(action='DESELECT')
-    for ob in bpy.context.scene.objects:
-        ob.select_set(True)
+    asset_objects=[ob for ob in bpy.context.scene.objects if ob.type in {'MESH','CURVE'}]
+    for ob in asset_objects: ob.select_set(True)
     bpy.context.view_layer.objects.active=ball
-    # glTF has no native curve primitive; convert bevelled seam curves to mesh geometry.
     bpy.ops.object.convert(target="MESH")
-    glb=os.path.join(OUT,name+".glb")
-    bpy.ops.export_scene.gltf(filepath=glb,export_format='GLB',use_selection=True,export_apply=True)
-    return {"name":name,"glb":name+".glb","texture":name+".png","segments":seg,"rings":rings,"meridians":meridians,"latitudes":latitudes,"palette":min(len(PALETTES)-1,(idx-1)//5),"rarity_rank":idx,"seed":seed}
+    # Pack the generated image so the FBX exporter can embed/copy its texture.
+    img.pack()
+    fbx_path=os.path.join(OUT,name+".fbx")
+    bpy.ops.export_scene.fbx(
+        filepath=fbx_path, use_selection=True, object_types={'MESH'},
+        path_mode='COPY', embed_textures=True, bake_anim=False,
+        apply_scale_options='FBX_SCALE_ALL'
+    )
+    preview_path=os.path.join(OUT,name+"_preview.png")
+    render_preview(name,preview_path)
+    # Texture is an internal build input, not a separate deliverable.
+    if os.path.exists(tex_path): os.remove(tex_path)
+    return {"name":name,"fbx":name+".fbx","screenshot":name+"_preview.png","segments":seg,"rings":rings,"meridians":meridians,"latitudes":latitudes,"palette":min(len(PALETTES)-1,(idx-1)//5),"rarity_rank":idx,"seed":seed}
 manifest=[]
 for i in range(1,N+1):
     print("Generating %d/%d"%(i,N),flush=True)
