@@ -9,9 +9,9 @@ HEADERS={"x-api-key":API_KEY}
 manifest=json.loads((ROOT/"manifest.json").read_text())
 results=[]
 for i,item in enumerate(manifest["assets"],1):
-    path=ROOT/item["glb"]
+    path=ROOT/item["fbx"]
     if not path.is_file():
-        raise SystemExit(f"Missing GLB: {path}")
+        raise SystemExit(f"Missing FBX: {path}")
     metadata={
         "assetType":"Model",
         "displayName":item["name"],
@@ -24,7 +24,7 @@ for i,item in enumerate(manifest["assets"],1):
             f"{BASE}/assets",
             headers=HEADERS,
             data={"request":json.dumps(metadata)},
-            files={"fileContent":(path.name,fh,"model/gltf-binary")},
+            files={"fileContent":(path.name,fh,"application/octet-stream")},
             timeout=180
         )
     if response.status_code not in (200,201):
