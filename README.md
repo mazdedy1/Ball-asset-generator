@@ -1,21 +1,36 @@
 # Ball Asset Generator
 
-A GitHub Actions project for generating a collection of 50 progressively rarer soccer-ball assets with Blender, then optionally uploading the finished 3D models to a Roblox group.
+A GitHub Actions project for generating 50 progressively rarer soccer-ball assets with Blender, then optionally uploading the finished 3D models to a Roblox group.
 
-## Project goal
+## Design progression
 
-The intended collection contains 50 distinct soccer-ball designs. The visual progression starts with simple balls and becomes increasingly elaborate:
+The 50 balls are divided into 10 rarity stages, with 5 balls in each stage. Rarity must increase through both accessory complexity and, at higher stages, changes to the ball's actual body shape. It must not be a collection of ordinary spheres with only different textures.
 
-- **#1 Classic:** traditional black-and-white football.
-- **#2 Watermelon:** watermelon-inspired colors and pattern.
-- **#3 Crown:** a ball with a raised crown ornament.
-- **#4–#10:** increasingly decorated royal, winged, and orbit-ring concepts.
-- **#11–#20:** dragon-inspired coils, horns, scales, and crystal ornaments.
-- **#21–#30:** layered orbit rings, elemental ribbons, spikes, and emblems.
-- **#31–#40:** more elaborate creature details, multiple orbits, and ornament combinations.
-- **#41–#50:** high-rarity designs with expanded wings, halos, floating gems, and radial ornaments.
+| Ball numbers | Design stage | Design rules |
+|---|---|---|
+| **001–005** | Basic balls | No accessories. Keep the normal soccer-ball body shape. Vary the base colors, panels, and surface patterns. |
+| **006–010** | Simple accessories | Keep the normal ball shape. Add one simple accessory, such as a small crown, ring, or glasses. |
+| **011–015** | Enhanced simple accessories | Keep the normal ball shape, but use more noticeable accessories or combinations of a few simple accessories. |
+| **016–020** | Advanced accessories | More detailed and layered accessories, with stronger visual identity. The main ball body remains recognizable as a standard sphere. |
+| **021–025** | Elaborate accessories | Large or multiple ornaments, such as wings, elemental effects, or creature-inspired decorations. The body is still primarily spherical. |
+| **026–030** | Early custom body forms | Begin modifying the ball body itself. Introduce custom contours, protrusions, recessed areas, or integrated shapes instead of relying only on attached accessories. |
+| **031–035** | Distinct custom shapes | The ball's silhouette should be clearly different from a standard sphere. Accessories and body geometry should work together as one design. |
+| **036–040** | Creature-inspired forms | Use more ambitious custom silhouettes, such as a dragon coiling around or forming part of the ball. The creature geometry should be integrated into the model. |
+| **041–045** | Mythical / complex forms | Highly distinctive custom body shapes with multiple integrated structural details and coordinated visual effects. |
+| **046–050** | Ultimate custom forms | The most elaborate and recognizable designs. The body itself should have a unique silhouette, not just a sphere covered in decorations. |
 
-Higher rarity should change the 3D shape and ornaments, not merely swap the ball's texture.
+### Important modeling rules
+
+- Balls **001–005 must have no accessories**.
+- Do not add crowns, rings, glasses, wings, or other ornaments to the first five balls.
+- Balls **006–010** introduce simple accessories, one clear idea per design.
+- Each next stage should add meaningful complexity rather than repeating the same accessory with a different color.
+- From the custom-form stages onward, change the geometry of the ball itself. Do not satisfy this requirement by attaching a few extra objects to an otherwise unchanged sphere.
+- A dragon design may wrap around the ball, form a structural part of it, or create a distinct silhouette. It should not be just a small dragon ornament sitting on top.
+- Textures and colors support the design; they do not replace geometry differences.
+- Every model must remain a coherent, usable 3D asset.
+
+The stage ranges above define the intended progression. Individual ball concepts should still be visually distinct within each range.
 
 ## Required output specification
 
@@ -29,7 +44,7 @@ A successful build must produce these files for every ball:
 The preview PNG must be a rendered view of the finished 3D model. A flat texture image is **not** a preview and does not satisfy this requirement.
 
 The build may also include:
-- `manifest.json` — model names and build metadata.
+- `manifest.json` — model names, rarity stage, and build metadata.
 - `roblox_asset_ids.json` — asset IDs returned after successful Roblox uploads.
 - A ZIP archive containing the generated deliverables.
 
@@ -37,7 +52,7 @@ Standalone texture images are internal generator resources. They must not be pre
 
 ## Current build status
 
-**The latest artifact is not a valid completed asset package.** The artifact inspected for this project contained a PNG texture file and a nested ZIP, but did not contain the required 50 FBX models or 50 rendered model previews.
+**The latest artifact is not a valid completed asset package.** The artifact inspected for this project contained texture PNG files rather than the required set of 50 FBX models and 50 rendered model previews.
 
 Therefore:
 - Do not treat the current artifact as ready for Roblox Studio.
@@ -69,6 +84,10 @@ Before considering a build complete, verify:
 - [ ] There are 50 FBX files, one for each ball.
 - [ ] There are 50 rendered preview PNGs, one for each ball.
 - [ ] Preview PNGs show the 3D models and are not flat texture sheets.
+- [ ] Balls 001–005 have no accessories.
+- [ ] Balls 006–010 have simple accessories.
+- [ ] Later stages increase complexity in a visible, intentional progression.
+- [ ] Higher-stage custom-form balls have genuinely different body silhouettes.
 - [ ] FBX files import into Roblox Studio.
 - [ ] Imported models retain their intended geometry and material appearance.
 - [ ] The ZIP contains the deliverables directly and does not contain an unnecessary copy of itself.
