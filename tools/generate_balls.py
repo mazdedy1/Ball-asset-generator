@@ -93,6 +93,8 @@ def build(idx):
     for ob in bpy.context.scene.objects:
         ob.select_set(True)
     bpy.context.view_layer.objects.active=ball
+    # glTF has no native curve primitive; convert bevelled seam curves to mesh geometry.
+    bpy.ops.object.convert(target="MESH")
     glb=os.path.join(OUT,name+".glb")
     bpy.ops.export_scene.gltf(filepath=glb,export_format='GLB',use_selection=True,export_apply=True)
     return {"name":name,"glb":name+".glb","texture":name+".png","segments":seg,"rings":rings,"meridians":meridians,"latitudes":latitudes,"palette":(idx-1)%len(PALETTES),"seed":seed}
