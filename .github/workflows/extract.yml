@@ -1,0 +1,91 @@
+name: Extract repo.zip
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract repo.zip
+        shell: bash
+        run: |
+          python - <<'PY'
+          import shutil
+          import stat
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path("repo.zip")
+          if not archive.is_file():
+              raise SystemExit("repo.zip tidak ditemukan di root repository.")
+
+          staging = Path("_repo_zip_extract")
+          shutil.rmtree(staging, ignore_errors=True)
+          staging.mkdir()
+
+          with zipfile.ZipFile(archive) as zf:
+              entries = [item for item in zf.infolist() if not item.is_dir()]
+              if not entries:
+                  raise SystemExit("repo.zip kosong.")
+
+              total_size = sum(item.file_size for item in entries)
+              if total_size > 2 * 1024 * 1024 * 1024:
+                  raise SystemExit("Ukuran hasil ekstraksi melebihi batas 2 GiB.")
+
+              # Cegah path traversal, path absolut, dan symbolic link.
+              for item in entries:
+                  name = item.filename.replace("\\", "/")
+                  path = PurePosixPath(name)
+                  mode = item.external_attr >> 16
+                  if path.is_absolute() or ".." in path.parts or not path.parts:
+                      raise SystemExit(f"Path tidak aman di ZIP: {item.filename}")
+                  if stat.S_ISLNK(mode):
+                      raise SystemExit(f"Symbolic link tidak diizinkan: {item.filename}")
+
+              # Jika semua file berada di dalam satu folder pembungkus,
+              # buang folder teratas itu agar isi repo masuk langsung ke root.
+              first_parts = {PurePosixPath(item.filename.replace("\\", "/")).parts[0] for item in entries}
+              has_root_files = any(len(PurePosixPath(item.filename.replace("\\", "/")).parts) == 1 for item in entries)
+              strip_prefix = None
+              if len(first_parts) == 1 and not has_root_files:
+                  strip_prefix = next(iter(first_parts))
+
+              for item in entries:
+                  original = PurePosixPath(item.filename.replace("\\", "/"))
+                  parts = original.parts[1:] if strip_prefix else original.parts
+                  if not parts:
+                      continue
+                  destination = staging.joinpath(*parts)
+                  destination.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(item) as source, destination.open("wb") as target:
+                      shutil.copyfileobj(source, target)
+
+          # Salin hasil ke root workspace; repo.zip dan .git tetap dipertahankan.
+          for source in staging.iterdir():
+              destination = Path(source.name)
+              if destination.is_dir():
+                  if destination.name == ".git":
+                      raise SystemExit("Arsip tidak boleh berisi folder .git.")
+                  if destination.exists():
+                      shutil.rmtree(destination)
+                  shutil.move(str(source), str(destination))
+              else:
+                  shutil.move(str(source), str(destination))
+
+          shutil.rmtree(staging, ignore_errors=True)
+          print("Ekstraksi repo.zip selesai.")
+          PY
+
+      - name: Show extracted root files
+        run: |
+          echo "Isi root setelah ekstraksi:"
+          find . -maxdepth 2 -type f -not -path './.git/*' | sort
