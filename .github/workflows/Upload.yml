@@ -1,0 +1,79 @@
+name: Upload Football Animations
+
+on:
+  workflow_dispatch:
+    inputs:
+      set:
+        description: "Which animations (player = Player_Throw + Player_PullUp, football = Footballer_*)"
+        type: choice
+        options: [all, player, football]
+        default: all
+      variant:
+        description: "Footballer rig variant (r15 = HumanoidRootPart root, fbx = Root/HumanoidRootNode). Player_* is always R15."
+        type: choice
+        options: [r15, fbx]
+        default: r15
+      dry_run:
+        description: "Validate only, do not upload"
+        type: boolean
+        default: false
+  push:
+    paths: ["animations/**", "scripts/**"]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roblox-animation-upload
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: python scripts/validate_animations.py
+
+  upload:
+    needs: validate
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: python -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Check secrets
+        if: ${{ !inputs.dry_run }}
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_GROUP_ID: ${{ secrets.ROBLOX_GROUP_ID }}
+        run: |
+          test -n "$ROBLOX_API_KEY" || { echo "Missing secret: ROBLOX_API_KEY"; exit 1; }
+          test -n "$ROBLOX_GROUP_ID" || { echo "Missing secret: ROBLOX_GROUP_ID"; exit 1; }
+      - name: Upload animations
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_GROUP_ID: ${{ secrets.ROBLOX_GROUP_ID }}
+          VARIANT: ${{ inputs.variant }}
+          SET: ${{ inputs.set }}
+          DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
+        run: python scripts/upload_animations.py
+      - name: Show IDs in job summary
+        if: always()
+        run: |
+          echo '### Animation IDs (paste into the game config)' >> "$GITHUB_STEP_SUMMARY"
+          echo '```lua' >> "$GITHUB_STEP_SUMMARY"
+          cat output/game_config_snippets.lua >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || echo 'no output' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: football-animation-ids
+          path: output/
+          if-no-files-found: warn
+          retention-days: 90
