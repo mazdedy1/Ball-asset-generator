@@ -1,0 +1,36 @@
+--- a/src/StarterPlayer/StarterPlayerScripts/Client/Controllers/ThrowController.lua	2026-12-12 07:45:21.207541206 +0000
++++ b/src/StarterPlayer/StarterPlayerScripts/Client/Controllers/ThrowController.lua	2026-12-12 07:45:21.232514609 +0000
+@@ -207,13 +207,31 @@
+ 		setOtherPlayersVisible(true)
+ 	end)
+ 
+-	local clone = ReplicatedStorage.Rigs.ThrowRig:Clone()
++	-- R15: Player_Throw is authored for the R15 skeleton, so the throw rig must be R15 too.
++	-- Add Rigs.ThrowRigR15 if you want a dedicated rig; otherwise the R15 training rig is reused.
++	local rigs = ReplicatedStorage.Rigs
++	local clone = (rigs:FindFirstChild("ThrowRigR15") or rigs.PullUpRig):Clone()
+ 	RigDresser.PrepareRig(clone)
+ 	RigDresser.Dress(clone, character)
+ 	clone:PivotTo((CFrame.lookAt(launchPosition + Vector3.new(0, 3, 0), launchPosition + Vector3.new(0, 3, -10))))
+ 	clone.Parent = folder
+ 	local humanoidRootPart2 = clone.HumanoidRootPart
+-	local rightArm = clone:FindFirstChild("Right Arm")
++	local rightArm = clone:FindFirstChild("RightHand") or clone:FindFirstChild("Right Arm")
++
++	-- keep the arm-swing trails that live on the old R6 "Right Arm" (Trail + Attachment0/1)
++	local oldArm = rigs:FindFirstChild("ThrowRig") and rigs.ThrowRig:FindFirstChild("Right Arm")
++	if rightArm and rightArm.Name == "RightHand" and oldArm then
++		local armCopy = oldArm:Clone()
++		for _, child in ipairs(armCopy:GetChildren()) do
++			if child:IsA("Trail") then
++				child.Parent = rightArm
++			elseif child:IsA("Attachment") and (child.Name == "Attachment0" or child.Name == "Attachment1") then
++				child.CFrame = CFrame.new(0, -0.15, child.CFrame.Z)
++				child.Parent = rightArm
++			end
++		end
++		armCopy:Destroy()
++	end
+ 
+ 	local v7 = FoodsConfig.Get(start.FoodIndex) or FoodsConfig.Get(1)
+ 
